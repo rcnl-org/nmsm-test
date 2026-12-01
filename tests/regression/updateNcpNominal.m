@@ -3,8 +3,8 @@
 % each regression settings file against the currently checked-out
 % nmsm-core. For each case it keeps <case>_synergyWeights.sto,
 % <case>_gait_1_synergyCommands.sto and <case>_gait_1_modeledMomentsNcp.sto.
-% Cases that fail to run (iliacusHidden and mtli on candidate-1.5.4) are
-% reported and skipped.
+% Cases that fail to run are reported and skipped (iliacusHidden and mtli
+% did, before B12 was fixed).
 %
 % Only run this when a change to NCP's results is intentional, and only
 % after the other NeuralControlPersonalizationRegressionTest tests pass,

@@ -59,7 +59,8 @@ classdef (TestTags = {'Regression'}) NeuralControlPersonalizationRegressionTest 
             "sum", "settings_synthetic_sum.xml", ...
             "mtli", "settings_synthetic_mtli.xml", ...
             "tutorial", "settings_tutorial.xml")
-        % Cases that run on candidate-1.5.4 and so have nominal results
+        % Cases with nominal results. iliacusHidden and mtli have none:
+        % they crashed (B12) when the nominal results were made.
         nominalRun = {"allTracked", "fixedWeights", "sum", "tutorial"}
     end
 
@@ -90,10 +91,11 @@ classdef (TestTags = {'Regression'}) NeuralControlPersonalizationRegressionTest 
         end
 
         function iliacusHiddenPredictsIliacus(testCase)
-            % Expected to fail on candidate-1.5.4 (NCP crashes). The
-            % tolerance is provisional: set it from a correct run once
-            % the crash is fixed. 0.01 is about 3% of iliacus_r's peak
-            % activation.
+            % Failed on candidate-1.5.4 until B12 was fixed (NCP crashed).
+            % A correct run is within 5e-7 of the truth for iliacus_r
+            % and 4e-7 for the other muscles. 0.01, about 3% of
+            % iliacus_r's peak activation, was set before any run
+            % completed.
             testCase.assertCaseRan("iliacusHidden");
             iliacus = testCase.expected.muscleNames == "iliacus_r";
             activations = testCase.ncpActivations("iliacusHidden");

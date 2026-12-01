@@ -14,7 +14,8 @@ Both runs were on 2026-10-22/26 with MATLAB R2025a, OpenSim 4.5 and a licensed G
 **Fixed since these runs (2026-10-27 to 11-02):** B1, B2, B6, B7, B8, B9, B11, B13, B15, B16, B23 and B24 on
 `candidate-1.5.4`; B14, B17, B18 and B27 (found later) on `gcp-bug-fixes`; B19, B20, B21, B22, B25, B26 and B28 (found later) on
 `treatment-optimization-bug-fixes`; B4 and B5 on `mtp-bug-fixes`. B29 and B30 were found later: B30 is not fixed, and B29
-is left as is (see its entry). B31 was found on 2026-11-19 and is not fixed.
+is left as is (see its entry). B31 was found on 2026-11-19 and is not fixed. B12 was fixed on `candidate-1.5.4` on
+2026-11-12 (commit `4a97e538`).
 Their tests pass there now; each fixed bug below says so, and the quick reference marks them "fixed". The
 counts above are from before these fixes.
 
@@ -134,7 +135,11 @@ still in `matlab-gui-dev`'s code.
 - **Left as is** (decision of 2026-11-12): MTLI currently works with 101 points per trial by design, so this is a
   limit of the current version, not a bug. Its test (`MtliCostTermsTest/passiveMomentTrackingWorksForAnyTrialLength`)
   was removed. The fix below is for when MTLI is extended to other trial lengths.
-- *Why:* `calcPassiveMomentTrackingCost.m` (lines 35 and 37) uses `repmat(~columnsWithAllZeros, 1, 1, 101)`.
+- **Clear error added on `candidate-1.5.4`** (2026-11-30): the term now stops with "The passive_joint_moment cost
+  term needs passive trials with 101 time points, but ... Resample the passive data to 101 points." Before, fewer
+  points crashed with "The logical indices contain a true value outside of the array bounds", and more points
+  silently tracked only the first 101.
+- *Why:* `calcPassiveMomentTrackingCost.m` uses `repmat(~columnsWithAllZeros, 1, 1, 101)`.
 - *On dev:* the same.
 - *Fix:* use the data's frame count:
   `repmat(~columnsWithAllZeros, 1, 1, size(experimentalData.passiveData.inverseDynamicsMoments, 3))`.
@@ -149,6 +154,9 @@ still in `matlab-gui-dev`'s code.
 ### Neural Control Personalization
 
 **B12. NCP crashes when a muscle has no MTP activations** — `NeuralControlPersonalizationRegressionTest/iliacusHiddenPredictsIliacus`, `mtliRunCompletesAndFits`, `writesExpectedResultFiles(run=iliacusHidden)`, `writesExpectedResultFiles(run=mtli)`
+- **Fixed on `candidate-1.5.4`** (commit `4a97e538`, 2026-11-12). `stackMtpActivations` now matches the MTP
+  activations to NCP's muscles by name, and each synergy group's starting values are fitted only to its muscles
+  that have MTP activations (a group with none is an error). The four tests passed on 2026-11-30.
 - *What happens:* "Number of elements must not change" — in exactly the case NCP exists for (predicting
   muscles without MTP results). MTLI inside NCP, which only updates such muscles, can never run.
 - *Why:* `stackMtpActivations` in `prepareNcpInitialValues.m` (line 281) reshapes the MTP activations to
@@ -536,7 +544,7 @@ column points to the explanation above.
 | `NeuralControlPersonalizationParsingTest/missingResultsDirectoryIsReported` | fixed | ✗ | B7 |
 | `NeuralControlPersonalizationRegressionTest/acceptsCharacterSettingsFileName` | fixed | ✗ | B13 |
 | `NeuralControlPersonalizationRegressionTest/fixedWeightsKeepWeightsAndRecoverCommands`, `matchesNominalResult(nominalRun=fixedWeights)`, `writesExpectedResultFiles(run=fixedWeights)` | | ✗ | D1 |
-| `NeuralControlPersonalizationRegressionTest/iliacusHiddenPredictsIliacus`, `mtliRunCompletesAndFits`, `writesExpectedResultFiles(run=iliacusHidden)`, `writesExpectedResultFiles(run=mtli)` | ✗ | ✗ | B12 (and R2 for mtli) |
+| `NeuralControlPersonalizationRegressionTest/iliacusHiddenPredictsIliacus`, `mtliRunCompletesAndFits`, `writesExpectedResultFiles(run=iliacusHidden)`, `writesExpectedResultFiles(run=mtli)` | fixed | ✗ | B12 (and R2 for mtli) |
 | `NeuralControlPersonalizationRegressionTest/writesExpectedResultFiles(run=allTracked)`, `(run=sum)`, `(run=tutorial)` | | ✗ | R4 |
 | `ToConstraintTermsTest/*` (3) | | ✗ | D1 |
 | `ToCostTermsTest/*` (7) | | ✗ | D1 |

@@ -20,8 +20,6 @@ JMP, Tracking and Verification regression tests were not rerun for this list.
 | Bug | Tool | Failing tests | Where it acts | Size of fix | Status |
 |---|---|---|---|---|---|
 | [B3](#b3-a-shared-electromechanical-delay-does-not-work-with-per-muscle-emg) | MTP | 1 | Optimization | Small; dev has it | Ready to port |
-| [B10](#b10-passive-moment-tracking-only-works-for-101-frame-trials) | MTLI | 1 | Optimization | One expression, twice | Open |
-| [B12](#b12-ncp-crashes-when-a-muscle-has-no-mtp-activations) | NCP | 4 | Before the optimization | Medium; needs a decision | With other team members |
 | [B30](#b30-absolute-metabolic-goals-see-the-metabolic-cost-in-gpops-iis-scaled-time) | Design Optimization | 1 | Optimization | Small; a few files | Open |
 | [B31](#b31-grouped-activation-similarity-crashes-when-the-first-group-has-one-muscle) | MTP | 2 | Optimization | Small; two lines | Open |
 
@@ -46,36 +44,6 @@ JMP, Tracking and Verification regression tests were not rerun for this list.
   end
   ```
 - **On `matlab-gui-dev`:** fixed.
-
-### B10. Passive moment tracking only works for 101-frame trials
-
-- **Test:** `MtliCostTermsTest/passiveMomentTrackingWorksForAnyTrialLength`
-- **What happens:** the `passive_joint_moment` term fails for a passive trial that does not have exactly 101 frames.
-- **Why:** `calcPassiveMomentTrackingCost.m` (lines 35 and 37) hard-codes the frame count:
-  `repmat(~columnsWithAllZeros, 1, 1, 101)`.
-- **Fix:** use the data's frame count:
-  `repmat(~columnsWithAllZeros, 1, 1, size(experimentalData.passiveData.inverseDynamicsMoments, 3))`.
-- **On `matlab-gui-dev`:** still there.
-
-### B12. NCP crashes when a muscle has no MTP activations
-
-- **Tests:** `NeuralControlPersonalizationRegressionTest/iliacusHiddenPredictsIliacus`, `mtliRunCompletesAndFits`,
-  `writesExpectedResultFiles(run=iliacusHidden)`, `writesExpectedResultFiles(run=mtli)`
-- **What happens:** "Number of elements must not change", in exactly the case NCP exists for: predicting muscles
-  without MTP results. MTLI inside NCP only updates such muscles, so it can never run.
-- **Why:** `stackMtpActivations` in `prepareNcpInitialValues.m` (line 284) reshapes the MTP activations to
-  `inputs.numMuscles` columns, as if every modeled muscle had them. `inputs.mtpActivations` holds only the muscles
-  with MTP data. The NNMF starting values also take each synergy group's muscles as a contiguous column range, and
-  the fixed-weights path uses the same stack.
-- **Status:** handed to other team members on 2026-10-28.
-- **Fix:** stack only the muscles with MTP data and match them to each group by name. Run NNMF on those, and fall
-  back to the constant initial guess for a group with no MTP data. Bilateral symmetry needs the same matching, or a
-  clear error when the legs' MTP muscles differ.
-- **Decision needed:** the starting weight for muscles without MTP data: a constant (the old unused function used
-  0.1) or the mean of the group's other weights.
-- **After the fix:** the rest of NCP (cost, saving, MTLI's update) already works by muscle name, but that can only be
-  confirmed once runs get past the starting values.
-- **On `matlab-gui-dev`:** the same reshape is still in the code; not rerun there.
 
 ### B30. Absolute metabolic goals see the metabolic cost in GPOPS-II's scaled time
 
@@ -118,18 +86,21 @@ on 2026-10-30: the initial guess for a metabolic goal is in practice a previous 
 case is not expected to come up. If it does, the error is `Unrecognized field name "initialMetabolicCost"`, which
 does not name the cause. An `assert` with a clear message in `checkInitialGuess` would be the cheap improvement.
 
+**B10. Passive moment tracking only works for 101-frame trials.** No test (removed). Decided on 2026-11-12: MTLI
+works with 101 points per trial by design, so this is a limit of the current version, not a bug.
+`calcPassiveMomentTrackingCost.m` builds its masks with `repmat(~columnsWithAllZeros, 1, 1, 101)`. Since 2026-11-30
+the term stops with a clear error ("The passive_joint_moment cost term needs passive trials with 101 time points
+...") instead of crashing with fewer points or silently tracking only the first 101 with more. If MTLI is extended
+to other trial lengths, use `size(experimentalData.passiveData.inverseDynamicsMoments, 3)` in place of 101 and
+remove the check.
+
 ---
 
 ## Open questions
 
-These are not test failures, but they are unresolved on all of these branches. The first two come from reading the
-code and have not been run.
+These are not test failures, but they are unresolved on all of these branches. The first one comes from reading the
+code and has not been run.
 
-- **NCP's grouped terms index by model position.** `calcGroupedActivationCost` and
-  `calcGroupedNormalizedFiberLengthCost` index activations, which are in synergy group order, with `params` groups
-  that are positions in the model (B4's fix left NCP's call unchanged). Each is inside a `try`/`catch` that hides
-  out-of-range errors, so a mismatch is silently wrong or skipped. Passing the modeled muscle names to
-  `groupNamesToGroups` would be the likely fix.
 - **MTP's fiber length limits are only set with synergy extrapolation.** `MuscleTendonPersonalization.m` (lines 60 to
   63) copies `maxNormalizedMuscleFiberLength` and `minNormalizedMuscleFiberLength` into `taskParams` only in the
   synergy extrapolation branch, but `calcMtpCost` uses them in both. With synergy extrapolation off, enabling either
@@ -158,7 +129,13 @@ These fixes are on the branches below. `gcp-bug-fixes`, `treatment-optimization-
 
 | Branch | Bugs |
 |---|---|
-| `candidate-1.5.4` | B1, B2, B6, B7, B8, B9, B11, B13, B15, B16, B23, B24 |
+| `candidate-1.5.4` | B1, B2, B6, B7, B8, B9, B11, B13, B15, B16, B23, B24; B12 (`4a97e538`, 2026-11-12) |
 | `gcp-bug-fixes` | B14, B17, B18, B27 |
 | `treatment-optimization-bug-fixes` | B19, B20, B21, B22, B25, B26, B28 |
 | `mtp-bug-fixes` | B4, and B5 (uncommitted) |
+
+Also resolved: **NCP's grouped terms indexed by model position** (an open question here until 2026-11-16).
+`calcGroupedActivationCost` and `calcGroupedNormalizedFiberLengthCost` index NCP's activations, which are in synergy
+group order, with the `params` groups. Since `e783ae3a` (2026-11-16) the parser passes NCP's muscle names to
+`groupNamesToGroups`, so the groups are NCP columns, and a grouped muscle that NCP does not model is an error. No
+test covers a case where the two orders differ (for example NCP on the left leg only).

@@ -623,15 +623,15 @@ and the tutorial.
 | Test | Description |
 |---|---|
 | `allTrackedRecoversActivations` | With every muscle tracked, NCP reproduces the true activations. |
-| ⚠ `iliacusHiddenPredictsIliacus` | Without iliacus_r's activations, NCP predicts them from the synergies. |
+| `iliacusHiddenPredictsIliacus` | Without iliacus_r's activations, NCP predicts them from the synergies. |
 | `fixedWeightsKeepWeightsAndRecoverCommands` | With fixed weights, the weights stay and the commands are found. |
 | `sumNormalizationRecoversActivations` | With sum normalization, NCP reproduces the activations. |
-| ⚠ `mtliRunCompletesAndFits` | NCP with MTLI completes and fits the moments. |
+| `mtliRunCompletesAndFits` | NCP with MTLI completes and fits the moments. |
 | `tutorialFitsAsWellAsPublishedRun` | The tutorial fits within 10% of its published run. |
 | `optimizedWeightsAreNormalizedToMaximumOne` | Each synergy's largest weight is 1. |
 | `combinedActivationsUseMtpWhereAvailable` | Saved activations are MTP's where MTP has them. |
 | `matchesNominalResult` (allTracked, fixedWeights, sum, tutorial) | Results match the stored nominal results. |
-| `writesExpectedResultFiles` (6 cases; ⚠ for iliacusHidden and mtli) | The weights, commands, activations, moments and osimx are written. |
+| `writesExpectedResultFiles` (6 cases) | The weights, commands, activations, moments and osimx are written. |
 | `acceptsCharacterSettingsFileName` | The tool accepts a single-quoted (char) settings file name. |
 
 ---
