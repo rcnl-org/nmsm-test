@@ -96,6 +96,40 @@ remove the check.
 
 ---
 
+## Test suite issues
+
+Found on 2026-12-02 and 2026-12-03 while checking the OpenSim 4.6 support (`05e5136b`, `ae278275`, cherry-picked
+onto `candidate-1.5.4` at `21f36115`) on OpenSim 4.5.0, 4.5.2 and 4.6. These are problems with the tests, not with
+nmsm-core, and nothing has been changed for them.
+
+**`JmpFixtureTest/markerFileWasGeneratedFromTruthModel` errors on OpenSim 4.5.2 and 4.6.** Its helper
+`computeMarkerErrors` calls `InverseKinematicsSolver.computeCurrentMarkerError(int)`, which 4.5.0 has but 4.5.2
+and 4.6 do not (4.5.1 not checked). They only have `computeCurrentMarkerError(String)` and
+`computeCurrentMarkerErrors(SimTKArrayDouble)`. The test stops with "No method 'computeCurrentMarkerError' with
+matching signature found" before it checks anything. With the 4.6 support, nmsm-core only uses
+`computeCurrentMarkerErrors`. `candidate-1.5.4` without it still calls the by-index method in
+`reportDistanceErrorByMarker.m` (line 45), so JMP's marker error report should fail the same way on 4.5.2 and 4.6
+(not run). That is an nmsm-core issue, which `05e5136b` fixes. To fix the test, read all the errors at once with
+`computeCurrentMarkerErrors`, which every one of these versions has.
+
+**GCP's `tutorial` and `neighbor` nominal comparisons are off by up to about 2e-7 relative.**
+`GroundContactPersonalizationRegressionTest/matchesNominalResult(nominalRun=tutorial)` and
+`(nominalRun=neighbor)`:
+
+- *Size:* the spring constants differ from the nominal by up to 6.7e-4 N/m (2.5e-7 relative, against a tolerance of
+  1e-9). The tutorial's optimized ground reactions differ by about 3e-6 N, against a tolerance of 1e-6 N.
+- *Same in every run:* all seven runs gave the same values to 15 digits. That includes `candidate-1.5.4` on 4.5.0 and
+  the 4.6 support on 4.5.0, 4.5.2 and 4.6, with single- and 20-thread point kinematics. So the OpenSim version does
+  not change the result, and GCP still repeats exactly on the machine that ran them.
+- *Why only these two cases:* the other four converge to their known truth, which hides a difference this small.
+  `tutorial` (5 iterations) and `neighbor` stop before converging, so tiny rounding differences carry through to
+  the result.
+- *Cause, not looked into:* the nominal files were made on 2026-10-29 from `gcp-bug-fixes` at `07101331`. Either
+  the code changed since then, or the machine or MATLAB differs. Running these tests at `07101331` on the same
+  machine would tell: if they match the nominal, the code changed.
+
+---
+
 ## Open questions
 
 These are not test failures, but they are unresolved on all of these branches. The first one comes from reading the
