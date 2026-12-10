@@ -245,6 +245,20 @@ A failure on another branch does not have to be a bug: the branch may be *meant*
 example, `matlab-gui-dev` renames MTP's cost terms and their functions, so tests that call the old names
 error there. Decide which it is before changing either the test or the code.
 
+### Kinematic constraints in Treatment Optimization (`enforce-kinematic-constraints*`)
+
+The `enforce-kinematic-constraints` branches (for 1.5.4: `enforce-kinematic-constraints-1.5.4`) make Treatment
+Optimization enforce the model's clamped coordinate ranges and CoordinateCouplerConstraints, with the settings
+`<enforce_coordinate_ranges>` and `<enforce_coordinate_couplers>` (both default true). Their tests are
+`ToKinematicConstraintsTest`, `TreatmentOptimizationKinematicConstraintsParsingTest` and
+`TreatmentOptimizationKinematicConstraintsRegressionTest`. Each calls `assumeKinematicConstraintsSupported`,
+so on a branch without the feature (such as `candidate-1.5.4`) they are reported as not run, not failed.
+
+On those branches `TreatmentOptimizationSetupRegressionTest/matchesNominalResult` fails for every case: the
+knee's position bounds become its model range (and with them the scaling of the guess and the dynamics), and
+the beta coordinates follow the knees. That is the intended change; the nominal results in `tests/data/to/nominal`
+describe `candidate-1.5.4` and are regenerated with `updateToNominal` only when the feature is merged there.
+
 ### MTP results on `matlab-gui-dev`
 
 On `matlab-gui-dev` (commit `6e7fc4e7`), `saveMtpMuscleModelParameters` writes the activation time constants and

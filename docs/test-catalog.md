@@ -1,7 +1,7 @@
 # Test catalog
 
-Every test class in `tests/`, with a one-line description of each test. The suite has 66 test classes and 591
-test methods; with parameterized tests expanded, a full run is 1,212 tests.
+Every test class in `tests/`, with a one-line description of each test. The suite has 69 test classes and 620
+test methods; with parameterized tests expanded, a full run is 1,241 tests.
 
 - **Tiers.** Each class is tagged `Unit` (one function at a time, values worked out by hand), `Parsing`
   (settings file → `inputs`/`params`) or `Regression` (full tool runs). Run a tier with `runTests("unit")`,
@@ -812,6 +812,33 @@ values, and the dynamic constraint.
 | `subsetReportsAMissingCoordinate` | A missing coordinate is reported. |
 | `transferredMomentAddsLeverArmCrossForce` | Moving a moment's point adds r × F. |
 
+### `ToKinematicConstraintsTest` — Unit
+`tests/unit/TreatmentOptimization/ToKinematicConstraintsTest.m`. Clamped coordinate ranges and
+CoordinateCouplerConstraints (`makeKinematicConstraints`, `evaluateCouplerFunction`, `applyCoordinateCouplers`,
+`foldCoupledLoads`), on the torque kicking model; some tests make the right knee coupler a curved SimmSpline
+with scale factor 1.5. Only on branches that enforce kinematic constraints (`enforce-kinematic-constraints*`);
+reported as not run elsewhere.
+
+| Test | Description |
+|---|---|
+| `linearCouplerIsCopiedExactly` | A LinearFunction coupler gives f(q) = q, f′ = 1, f″ = 0 exactly. |
+| `scaleFactorMultipliesTheFunction` | The coupler's scale factor multiplies the function. |
+| `splineCouplerMatchesOpenSim` | A SimmSpline coupler's fit matches OpenSim's value, slope and curvature. |
+| `trackedAnglesFollowTheCoupler` | Tracked and initial guess dependent angles are set from the independent coordinate. |
+| `trackedLoadsMoveToTheIndependentCoordinate` | Tracked ID loads: τ_i + f′(q_i) τ_d, and τ_d = 0. |
+| `linearCouplerCopiesEveryDerivative` | Velocity, acceleration and jerk scale with a linear coupler, by hand. |
+| `curvedCouplerDerivativesMatchFiniteDifferences` | Chain-rule velocity, acceleration and jerk match finite differences. |
+| `loadFoldMatchesOpenSimConstraintJacobian` | The load transfer matches OpenSim's constraint Jacobian G. |
+| `muscleMomentsAreFoldedToo` | Muscle moments (surrogate coordinate order) are moved too. |
+| `couplersCanBeTurnedOff` | `<enforce_coordinate_couplers>` false couples nothing. |
+| `dependentCoordinateCannotBeAState` | A dependent coordinate in `<states_coordinate_list>` is an error. |
+| `coupledCoordinateMustBeInTheData` | A coupled coordinate missing from the IK data is an error. |
+| `moreThanOneIndependentCoordinateIsAnError` | Couplers with two independent coordinates are an error. |
+| `otherConstraintTypesAreReported` | An enforced non-coupler constraint (a weld) gives a warning. |
+| `clampedRangesAreRead` | Clamped state coordinates get their model range; others ±Inf. |
+| `rangesCanBeTurnedOff` | `<enforce_coordinate_ranges>` false gives ±Inf ranges. |
+| `dataOutsideAClampedRangeAreReported` | Tracked data past a clamped range give a warning. |
+
 ### `ToSynergyModelTest` — Unit
 `tests/unit/TreatmentOptimization/ToSynergyModelTest.m`. The synergy-driven muscle model.
 
@@ -957,6 +984,15 @@ and their bounds.
 | `userModelFunctionChangesTheSetup` | A user model function changes the problem. |
 | `beltSpeedParameterSetsTheBeltSpeed` | The built-in belt speed function sets the belt speed. |
 
+### `TreatmentOptimizationKinematicConstraintsParsingTest` — Parsing
+`tests/parsing/TreatmentOptimizationKinematicConstraintsParsingTest.m`. The `<enforce_coordinate_ranges>` and
+`<enforce_coordinate_couplers>` settings. Only on branches that enforce kinematic constraints.
+
+| Test | Description |
+|---|---|
+| `bothAreEnforcedByDefault` | Both default to true when left out. |
+| `eachCanBeTurnedOff` | Each can be set false on its own. |
+
 ### `TreatmentOptimizationParsingTest` — Parsing
 `tests/parsing/TreatmentOptimizationParsingTest.m`. The parsing all three tools share, on Tracking settings files.
 
@@ -1027,6 +1063,25 @@ and their bounds.
 | `tutorialUserDefinedFilesParse` | The tutorial's user-defined files parse. |
 | `synergyDesignStartsFromPublishedVerification` | Synergy Design starts from the published Verification. |
 | `metabolicGoalTurnsOnMetabolicCost` | A metabolic goal turns on the metabolic calculation. |
+
+### `TreatmentOptimizationKinematicConstraintsRegressionTest` — Regression
+`tests/regression/TreatmentOptimizationKinematicConstraintsRegressionTest.m`. The torque kicking tutorial
+(knee clamped to [0, 2.0944] rad, betas coupled 1:1) prepared with and without enforcement, and run in full
+twice (as is, and with `knee_angle_r`'s range narrowed 0.15 rad below its tracked maximum). Needs GPOPS-II and a
+branch that enforces kinematic constraints.
+
+| Test | Description |
+|---|---|
+| `clampedKneeBoundsAreItsRange` | The clamped knee's position bounds are the model range. |
+| `onlyClampedPositionBoundsChange` | Only clamped coordinates whose bounds went past the range change (and the knee torque controls). |
+| `trackedKneeMomentIncludesTheBetaLoad` | The tracked knee moment is knee + beta load from the file; tracked beta load is 0. |
+| `betaFollowsTheKneeAtEveryEvaluation` | At random in-bounds points, beta positions, velocities, accelerations equal the knee's. |
+| `betaLoadIsCarriedByTheKnee` | At the same motion, enforced knee load = knee + beta load without enforcement. |
+| `ipoptDoesNotFail` | Both full runs end optimal, acceptable or at the iteration limit. |
+| `savedBetaEqualsTheKnee` | The saved IK results have beta equal to the knee. |
+| `savedBetaLoadIsZero` | The saved ID results have zero beta load. |
+| `narrowedKneeStaysInItsRange` | The narrowed run's knee stays within its range. |
+| `narrowedKneeReachesItsLimit` | The narrowed run's knee reaches the limit (tracking pushes it there). |
 
 ### `TreatmentOptimizationSetupRegressionTest` — Regression
 `tests/regression/TreatmentOptimizationSetupRegressionTest.m`. Each case prepared up to the solve, compared with

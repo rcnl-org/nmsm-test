@@ -15,14 +15,25 @@
 % The tool turns its diary on and leaves it on if it fails; it is turned
 % off here.
 %
+% Adjust (optional) is a function called with no arguments in the folder
+% after the fixtures are copied, to change a copied file (for example the
+% model) before the run.
+%
 % Example: run = runToCase("torqueTracking", "torque", "settings_tracking_torque_tutorial.xml")
 %
-% (string, string, string) -> (struct)
+% (string, string, string, Adjust=function_handle) -> (struct)
 
-function run = runToCase(folder, problem, settingsFile)
+function run = runToCase(folder, problem, settingsFile, options)
+arguments
+    folder
+    problem
+    settingsFile
+    options.Adjust function_handle = @() []
+end
 copyToFixtures(folder, problem, settingsFile);
 originalFolder = cd(folder);
 restoreFolder = onCleanup(@() cd(originalFolder));
+options.Adjust();
 text = fileread(settingsFile);
 text = regexprep(text, "<optimal_control_solver_settings_file>[^<]*<", ...
     "<optimal_control_solver_settings_file>gpops_small.xml<");
