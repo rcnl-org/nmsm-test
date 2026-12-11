@@ -284,6 +284,153 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
                 "WeldConstraint w");
         end
 
+        % ---- found in the review of nmsm-core PR 449 -----------------------
+        % All but couplerFitCoversDataOutsideTheClampedRange failed on the
+        % PR's first commit (032f4359).
+
+        function chainedCouplersSetEveryCoordinate(testCase)
+            % A chain knee -> beta (1:1) -> second beta (scale 2) must set
+            % the second beta to 2 knee, whichever order the couplers are
+            % listed in the model: chain "r" lists the upstream coupler
+            % first, chain "l" lists it second. Checked in the tracked
+            % data and in an evaluation (linear couplers, so by hand).
+            for side = ["r", "l"]
+                [model, knee, first, second] = chainedModel(testCase, side);
+                result = makeKinematicConstraints(makeInputs(model));
+                angles = result.experimentalJointAngles;
+                testCase.verifyEqual(angles(:, [first, second]), ...
+                    [angles(:, knee), 2 * angles(:, knee)], "AbsTol", ...
+                    1e-12, "tracked, chain " + side);
+                values = applyCoordinateCouplers(threeKneeMotion(), result);
+                for field = ["positions", "velocities", "accelerations", ...
+                        "jerks"]
+                    testCase.verifyEqual(values.(field)(:, [first, second]), ...
+                        [values.(field)(:, knee), 2 * values.(field)(:, knee)], ...
+                        "AbsTol", 1e-12, field + ", chain " + side);
+                end
+            end
+        end
+
+        function chainedCouplerLoadsReachTheIndependentCoordinate(testCase)
+            % Virtual work through the same chain: the knee carries its
+            % own load + 1 * (first beta load + 2 * second beta load), and
+            % both beta loads become 0. Loads [knee_r, beta_r, hip, knee_l,
+            % beta_l] = [10, 3, 5, 4, 7].
+            loads = [10, 3, 5, 4, 7];
+            for side = ["r", "l"]
+                [model, knee, first, second] = chainedModel(testCase, side);
+                result = makeKinematicConstraints(makeInputs(model));
+                folded = foldCoupledLoads(loads, result.coordinateCouplers, ...
+                    result.experimentalJointAngles(1, :), "inverseDynamics");
+                expected = loads;
+                expected(knee) = loads(knee) + loads(first) + ...
+                    2 * loads(second);
+                expected([first, second]) = 0;
+                testCase.verifyEqual(folded, expected, "AbsTol", 1e-12, ...
+                    "chain " + side);
+            end
+        end
+
+        function twoCouplersCannotSetOneCoordinate(testCase)
+            % Both couplers set knee_angle_r_beta (from each knee): the
+            % model contradicts itself, which must be an error rather
+            % than the last coupler silently winning.
+            model = loadModel(testCase);
+            coupler = org.opensim.modeling.CoordinateCouplerConstraint ...
+                .safeDownCast(model.updConstraintSet().get( ...
+                "patellofemoral_knee_angle_l_con"));
+            coupler.setDependentCoordinateName("knee_angle_r_beta");
+            inputs = makeInputs(model);
+            testCase.verifyError(@() makeKinematicConstraints(inputs), ...
+                ?MException);
+        end
+
+        function couplerFitCoversDataOutsideTheClampedRange(testCase)
+            % The right knee is not a state and its data go to 2.25 rad,
+            % past its clamped maximum 2.0944, so it keeps those values.
+            % Its coupled beta must still be 1.5 f(knee) there, to the
+            % fit's accuracy (see splineCouplerMatchesOpenSim). The fit is
+            % made inside the clamped range only, so beta past it is an
+            % extrapolation; for this smooth spline that is still 9e-6 off
+            % at most (measured), so this passes on 032f4359, as a guard.
+            [model, osimFunction] = useSplineCoupler(testCase);
+            inputs = makeInputs(model);
+            inputs.statesCoordinateNames = ["hip_flexion_r", "knee_angle_l"];
+            knee = linspace(0.1, 2.25, size(inputs.experimentalJointAngles, ...
+                1))';
+            inputs.experimentalJointAngles(:, 1) = knee;
+            inputs.initialJointAngles(:, 1) = knee;
+            result = [];
+            evalc("result = makeKinematicConstraints(inputs);");
+            value = openSimFunction(osimFunction, knee);
+            testCase.verifyEqual(result.experimentalJointAngles(:, 2), ...
+                1.5 * value, "AbsTol", 2e-5);
+        end
+
+        function dependentMuscleLoadIsTreatedLikeItsIdLoad(testCase)
+            % The surrogate coordinates include knee_angle_l_beta but not
+            % knee_angle_l. The beta inverse dynamics load is folded to
+            % 0, and the muscle-actuated moment constraint compares it
+            % with the muscle moment about beta, so that must be folded
+            % to 0 too (or the setting rejected with an error); otherwise
+            % the constraint forces the muscles' beta moment to 0.
+            inputs = makeInputs(loadModel(testCase));
+            inputs.surrogateModelCoordinateNames = ["knee_angle_l_beta", ...
+                "hip_flexion_r"];
+            result = [];
+            try
+                evalc("result = makeKinematicConstraints(inputs);");
+            catch exception
+                testCase.verifySubstring(exception.identifier, ...
+                    "KinematicConstraints:");
+                return
+            end
+            testCase.verifyEqual(result.experimentalJointMoments(:, 5), ...
+                zeros(size(result.experimentalJointMoments, 1), 1));
+            folded = foldCoupledLoads([2, 5; -1, 4], ...
+                result.coordinateCouplers, ...
+                result.experimentalJointAngles(1 : 2, :), "muscle");
+            testCase.verifyEqual(folded(:, 1), [0; 0], ...
+                "The muscle beta moment must match the beta ID load.");
+        end
+
+        function torqueControlledCoupledCoordinateHasUsableBounds(testCase)
+            % knee_angle_r_beta is listed as torque controlled. Its tracked
+            % load is folded to exactly 0, so with the default torque
+            % range settings its control bounds would be [0, 0], and
+            % scaling to them divides by zero. Either the setting is
+            % rejected with an error, or every control has max > min.
+            inputs = makeInputs(loadModel(testCase));
+            inputs = addBoundsInputs(inputs);
+            inputs.torqueControllerCoordinateNames = ["knee_angle_r", ...
+                "knee_angle_r_beta"];
+            try
+                result = makeKinematicConstraints(inputs);
+            catch exception
+                testCase.verifySubstring(exception.identifier, ...
+                    "KinematicConstraints:");
+                return
+            end
+            bounds = makeOptimalControlBounds(result);
+            testCase.verifyGreaterThan(bounds.maxControl - ...
+                bounds.minControl, 0);
+        end
+
+        function initialGuessLoadsAreFoldedToo(testCase)
+            % Without initial guess ID data the initial loads are a copy of
+            % the tracked ones, taken before the couplers fold them. The
+            % torque control guess comes from them, so they must be
+            % folded the same way, or the guess for each knee leaves out
+            % its beta load (and can fall outside the folded bounds).
+            inputs = makeInputs(loadModel(testCase));
+            inputs.initialJointMoments = inputs.experimentalJointMoments;
+            inputs.initialInverseDynamicsMomentLabels = ...
+                inputs.inverseDynamicsMomentLabels;
+            result = makeKinematicConstraints(inputs);
+            testCase.verifyEqual(result.initialJointMoments, ...
+                result.experimentalJointMoments, "AbsTol", 1e-12);
+        end
+
         % ---- clamped ranges ------------------------------------------------
 
         function clampedRangesAreRead(testCase)
@@ -344,7 +491,62 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
             setScaleFactor(model, "patellofemoral_knee_angle_r_con", 1.5);
             osimFunction = coupler.getFunction();
         end
+
+        function [model, knee, first, second] = chainedModel(testCase, side)
+            % One side's coupler (beta = knee, 1:1) is left as is; the
+            % other side's coupler is changed to set its beta to 2 times
+            % this side's beta, so the chain is knee -> first -> second.
+            % Columns in makeInputs order: knee_r 1, beta_r 2, knee_l 4,
+            % beta_l 5. The model lists the right coupler first.
+            other = "l";
+            columns = [1, 2, 5];
+            if side == "l"
+                other = "r";
+                columns = [4, 5, 2];
+            end
+            model = loadModel(testCase);
+            name = "patellofemoral_knee_angle_" + other + "_con";
+            coupler = org.opensim.modeling.CoordinateCouplerConstraint ...
+                .safeDownCast(model.updConstraintSet().get(name));
+            names = org.opensim.modeling.ArrayStr();
+            names.append("knee_angle_" + side + "_beta");
+            coupler.setIndependentCoordinateNames(names);
+            setScaleFactor(model, name, 2);
+            knee = columns(1);
+            first = columns(2);
+            second = columns(3);
+        end
     end
+end
+
+function inputs = addBoundsInputs(inputs)
+% The other fields makeOptimalControlBounds reads, with the default range
+% settings, for a torque Tracking Optimization.
+time = linspace(0, 1, size(inputs.experimentalJointAngles, 1))';
+inputs.toolName = "TrackingOptimization";
+inputs.controllerType = 'torque';
+[~, inputs.experimentalJointVelocities] = gradient( ...
+    inputs.experimentalJointAngles, 1, time);
+[~, inputs.experimentalJointAccelerations] = gradient( ...
+    inputs.experimentalJointVelocities, 1, time);
+inputs.jointVelocitiesMultiple = 1.5;
+inputs.jointAccelerationsMultiple = 1;
+inputs.jointVelocitiesMinRange = 0;
+inputs.jointAccelerationsMinRange = 0;
+inputs.maxTorqueControlsMultiple = 1;
+inputs.maxTorqueControlsMinRange = 0;
+end
+
+function values = threeKneeMotion()
+% Both knees and the hip move (different frequencies); the betas start at
+% 0, so only the couplers can set them.
+time = (0 : 0.01 : 1)';
+values = kneeMotion(time, 5);
+moved = kneeMotion(2 * time, 1);
+for field = ["positions", "velocities", "accelerations", "jerks"]
+    values.(field)(:, 4) = moved.(field)(:, 1);
+    values.(field)(:, 3) = 0.5 * moved.(field)(:, 1);
+end
 end
 
 function [inputs, knee] = makeInputs(model)

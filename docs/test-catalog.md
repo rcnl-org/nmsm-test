@@ -1,7 +1,7 @@
 # Test catalog
 
-Every test class in `tests/`, with a one-line description of each test. The suite has 69 test classes and 620
-test methods; with parameterized tests expanded, a full run is 1,241 tests.
+Every test class in `tests/`, with a one-line description of each test. The suite has 69 test classes and 627
+test methods; with parameterized tests expanded, a full run is 1,248 tests.
 
 - **Tiers.** Each class is tagged `Unit` (one function at a time, values worked out by hand), `Parsing`
   (settings file → `inputs`/`params`) or `Regression` (full tool runs). Run a tier with `runTests("unit")`,
@@ -835,6 +835,13 @@ reported as not run elsewhere.
 | `coupledCoordinateMustBeInTheData` | A coupled coordinate missing from the IK data is an error. |
 | `moreThanOneIndependentCoordinateIsAnError` | Couplers with two independent coordinates are an error. |
 | `otherConstraintTypesAreReported` | An enforced non-coupler constraint (a weld) gives a warning. |
+| `chainedCouplersSetEveryCoordinate` | knee → beta → 2·beta chains set every coordinate, in either model order (PR 449 review). |
+| `chainedCouplerLoadsReachTheIndependentCoordinate` | A chain's loads all reach the knee by virtual work (PR 449 review). |
+| `twoCouplersCannotSetOneCoordinate` | Two couplers setting the same coordinate are an error (PR 449 review). |
+| `couplerFitCoversDataOutsideTheClampedRange` | Beta follows the spline where a non-state knee's data leave its range (PR 449 review; guard). |
+| `dependentMuscleLoadIsTreatedLikeItsIdLoad` | Beta in the surrogate list without its knee: muscle beta moment folded like its ID load, or an error (PR 449 review). |
+| `torqueControlledCoupledCoordinateHasUsableBounds` | A torque-controlled beta gets non-empty control bounds, or an error (PR 449 review). |
+| `initialGuessLoadsAreFoldedToo` | The initial guess loads are folded like the tracked ones (PR 449 review). |
 | `clampedRangesAreRead` | Clamped state coordinates get their model range; others ±Inf. |
 | `rangesCanBeTurnedOff` | `<enforce_coordinate_ranges>` false gives ±Inf ranges. |
 | `dataOutsideAClampedRangeAreReported` | Tracked data past a clamped range give a warning. |

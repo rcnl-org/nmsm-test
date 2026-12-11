@@ -259,6 +259,12 @@ knee's position bounds become its model range (and with them the scaling of the 
 the beta coordinates follow the knees. That is the intended change; the nominal results in `tests/data/to/nominal`
 describe `candidate-1.5.4` and are regenerated with `updateToNominal` only when the feature is merged there.
 
+Six tests in `ToKinematicConstraintsTest` (the section "found in the review of nmsm-core PR 449") fail on the
+PR's first commit, `032f4359`, and pass once the bugs they describe are fixed: chained couplers
+(`chainedCouplersSetEveryCoordinate`, `chainedCouplerLoadsReachTheIndependentCoordinate`), two couplers setting
+one coordinate, a coupled coordinate in the surrogate list without its independent coordinate, a torque-controlled
+coupled coordinate, and the initial guess loads.
+
 ### MTP results on `matlab-gui-dev`
 
 On `matlab-gui-dev` (commit `6e7fc4e7`), `saveMtpMuscleModelParameters` writes the activation time constants and
