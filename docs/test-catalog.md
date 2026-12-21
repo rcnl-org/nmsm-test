@@ -841,6 +841,7 @@ reported as not run elsewhere.
 | `chainedCouplersSetEveryCoordinate` | knee → beta → 2·beta chains set every coordinate, in either model order (PR 449 review). |
 | `chainedCouplerLoadsReachTheIndependentCoordinate` | A chain's loads all reach the knee by virtual work (PR 449 review). |
 | `twoCouplersCannotSetOneCoordinate` | Two couplers setting the same coordinate are an error (PR 449 review). |
+| `chainedCouplerFitCoversTheUpstreamRange` | A downstream coupler matches OpenSim wherever the upstream coupler can take its coordinate, not only near the tracked data (PR 449 review). |
 | `couplerFitCoversDataOutsideTheClampedRange` | Beta follows the spline where a non-state knee's data leave its range (PR 449 review; guard). |
 | `dependentMuscleLoadIsTreatedLikeItsIdLoad` | Beta in the surrogate list without its knee is an error too (PR 449 review). |
 | `torqueControlledCoupledCoordinateHasUsableBounds` | A torque-controlled beta is an error, not [0, 0] control bounds (PR 449 review). |

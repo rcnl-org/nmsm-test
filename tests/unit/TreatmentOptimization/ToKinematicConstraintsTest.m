@@ -258,6 +258,40 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
                 inputs.experimentalJointMoments);
         end
 
+        function chainedCouplerFitCoversTheUpstreamRange(testCase)
+            % knee_r -> beta_r -> beta_l. The upstream spline is flat over
+            % the tracked knee range and steep outside it, so beta_r's
+            % tracked range is ~0, but the knee (a state) can move over
+            % its whole clamped range [0, 2.0944]: beta_l must match the
+            % OpenSim spline at every beta_r reached there, not only near
+            % beta_r's data.
+            model = chainedModel(testCase, "r");
+            setCouplerSpline(model, "patellofemoral_knee_angle_r_con", ...
+                [-0.2, 0, 0.2, 0.4, 0.9, 1.4, 1.6, 1.8, 2.0, 2.3], ...
+                [1.8, 1.2, 0.6, 0, 0, 0, 0.6, 1.2, 1.8, 2.7]);
+            x = linspace(-0.5, 3, 15);
+            setCouplerSpline(model, "patellofemoral_knee_angle_l_con", ...
+                x, 0.3 * sin(2 * x));
+            setScaleFactor(model, "patellofemoral_knee_angle_l_con", 1);
+            downstreamFunction = model.getConstraintSet().get( ...
+                "patellofemoral_knee_angle_l_con");
+            downstreamFunction = org.opensim.modeling ...
+                .CoordinateCouplerConstraint.safeDownCast( ...
+                downstreamFunction).getFunction();
+            result = makeKinematicConstraints(makeInputs(model));
+            couplers = result.coordinateCouplers;
+            dependents = string(cellfun(@(coupler) ...
+                coupler.dependentCoordinate, couplers, ...
+                "UniformOutput", false));
+            upstream = couplers{dependents == "knee_angle_r_beta"};
+            downstream = couplers{dependents == "knee_angle_l_beta"};
+            betaR = evaluateCouplerFunction(upstream, ...
+                linspace(0, 2.0944, 201)', 0);
+            testCase.verifyEqual(evaluateCouplerFunction(downstream, ...
+                betaR, 0), openSimFunction(downstreamFunction, betaR), ...
+                "AbsTol", 1e-4);
+        end
+
         function everyCoupledStateIsReportedAtOnce(testCase)
             % Both betas are states and knee_angle_l is not: one error
             % names both betas, the couplers and the knees that carry the
@@ -650,6 +684,17 @@ function setScaleFactor(model, constraintName, value)
 coupler = model.updConstraintSet().get(constraintName);
 org.opensim.modeling.PropertyHelper.setValueDouble(value, ...
     coupler.updPropertyByName("scale_factor"));
+end
+
+function setCouplerSpline(model, constraintName, x, y)
+% The coupler's function becomes a SimmSpline through (x, y).
+coupler = org.opensim.modeling.CoordinateCouplerConstraint ...
+    .safeDownCast(model.updConstraintSet().get(constraintName));
+spline = org.opensim.modeling.SimmSpline();
+for k = 1 : length(x)
+    spline.addPoint(x(k), y(k));
+end
+coupler.setFunction(spline);
 end
 
 function [value, slope, curvature] = openSimFunction(osimFunction, q)
