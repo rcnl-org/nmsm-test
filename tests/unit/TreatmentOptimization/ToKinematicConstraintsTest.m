@@ -193,23 +193,53 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
                 coupler.independentLoadIndex = 1;
                 coupler.dependentLoadIndex = 2;
                 folded = foldCoupledLoads([10, 3], {coupler}, ...
-                    [double(sides(k, 2)), 0], "inverseDynamics");
+                    [double(sides(k, 2)), 0]);
                 testCase.verifyEqual(folded, [10 + 3 * ratio, 0], ...
                     "AbsTol", double(sides(k, 3)), "knee_angle_" + side);
             end
         end
 
-        function muscleMomentsAreFoldedToo(testCase)
-            % Muscle moments use the surrogate coordinate order: here
-            % [knee_angle_l_beta, knee_angle_l]. 1:1 coupler.
+        function coupledCoordinateCannotBeASurrogateCoordinate(testCase)
+            % OpenSim's moment arms about knee_angle_l (computeMomentArm,
+            % so MuscleAnalysis) already include the coupled beta motion,
+            % and those about knee_angle_l_beta repeat them: a surrogate
+            % fit over both is inconsistent and would count the muscle
+            % moment twice, so the setting is rejected.
             inputs = makeInputs(loadModel(testCase));
             inputs.surrogateModelCoordinateNames = ["knee_angle_l_beta", ...
                 "knee_angle_l"];
-            inputs = makeKinematicConstraints(inputs);
-            moments = [2, 5; -1, 4];
-            folded = foldCoupledLoads(moments, inputs.coordinateCouplers, ...
-                inputs.experimentalJointAngles(1 : 2, :), "muscle");
-            testCase.verifyEqual(folded, [0, 7; 0, 3]);
+            testCase.verifyError(@() makeKinematicConstraints(inputs), ...
+                "KinematicConstraints:DependentIsSurrogateCoordinate");
+        end
+
+        function couplerMomentArmsIncludeTheCoupledMotion(testCase)
+            % The reason for the error above, checked on the model: for
+            % the knee extensors, OpenSim's moment arm about knee_angle_r
+            % is -dL/dq with beta following the 1:1 coupler (not with beta
+            % held), and the moment arm about beta is the same.
+            model = loadModel(testCase);
+            state = model.initSystem();
+            knee = model.getCoordinateSet().get("knee_angle_r");
+            beta = model.getCoordinateSet().get("knee_angle_r_beta");
+            muscle = model.getMuscles().get("vasint_r");
+            q = 0.3;
+            h = 1e-6;
+            lengths = zeros(1, 2);
+            for k = 1 : 2
+                step = h * (2 * k - 3);
+                knee.setValue(state, q + step, false);
+                beta.setValue(state, q + step, false);
+                model.realizePosition(state);
+                lengths(k) = muscle.getLength(state);
+            end
+            coupledMomentArm = -diff(lengths) / (2 * h);
+            knee.setValue(state, q, false);
+            beta.setValue(state, q, false);
+            model.realizePosition(state);
+            testCase.verifyEqual(muscle.computeMomentArm(state, knee), ...
+                coupledMomentArm, "AbsTol", 1e-6);
+            testCase.verifyEqual(muscle.computeMomentArm(state, beta), ...
+                muscle.computeMomentArm(state, knee), "AbsTol", 1e-9);
         end
 
         % ---- settings and errors -----------------------------------------
@@ -321,7 +351,7 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
                 [model, knee, first, second] = chainedModel(testCase, side);
                 result = makeKinematicConstraints(makeInputs(model));
                 folded = foldCoupledLoads(loads, result.coordinateCouplers, ...
-                    result.experimentalJointAngles(1, :), "inverseDynamics");
+                    result.experimentalJointAngles(1, :));
                 expected = loads;
                 expected(knee) = loads(knee) + loads(first) + ...
                     2 * loads(second);
@@ -372,26 +402,15 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
             % knee_angle_l. The beta inverse dynamics load is folded to
             % 0, and the muscle-actuated moment constraint compares it
             % with the muscle moment about beta, so that must be folded
-            % to 0 too (or the setting rejected with an error); otherwise
-            % the constraint forces the muscles' beta moment to 0.
+            % to 0 too or the setting rejected; otherwise the constraint
+            % forces the muscles' beta moment to 0. It is rejected, as
+            % with the knee in the list (see
+            % coupledCoordinateCannotBeASurrogateCoordinate).
             inputs = makeInputs(loadModel(testCase));
             inputs.surrogateModelCoordinateNames = ["knee_angle_l_beta", ...
                 "hip_flexion_r"];
-            result = [];
-            try
-                evalc("result = makeKinematicConstraints(inputs);");
-            catch exception
-                testCase.verifySubstring(exception.identifier, ...
-                    "KinematicConstraints:");
-                return
-            end
-            testCase.verifyEqual(result.experimentalJointMoments(:, 5), ...
-                zeros(size(result.experimentalJointMoments, 1), 1));
-            folded = foldCoupledLoads([2, 5; -1, 4], ...
-                result.coordinateCouplers, ...
-                result.experimentalJointAngles(1 : 2, :), "muscle");
-            testCase.verifyEqual(folded(:, 1), [0; 0], ...
-                "The muscle beta moment must match the beta ID load.");
+            testCase.verifyError(@() makeKinematicConstraints(inputs), ...
+                "KinematicConstraints:DependentIsSurrogateCoordinate");
         end
 
         function torqueControlledCoupledCoordinateHasUsableBounds(testCase)

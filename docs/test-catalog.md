@@ -829,7 +829,8 @@ reported as not run elsewhere.
 | `linearCouplerCopiesEveryDerivative` | Velocity, acceleration and jerk scale with a linear coupler, by hand. |
 | `curvedCouplerDerivativesMatchFiniteDifferences` | Chain-rule velocity, acceleration and jerk match finite differences. |
 | `loadFoldMatchesOpenSimConstraintJacobian` | The load transfer matches OpenSim's constraint Jacobian G. |
-| `muscleMomentsAreFoldedToo` | Muscle moments (surrogate coordinate order) are moved too. |
+| `coupledCoordinateCannotBeASurrogateCoordinate` | A dependent coordinate in `<surrogate_model_coordinate_list>` is an error (muscle moments are not folded). |
+| `couplerMomentArmsIncludeTheCoupledMotion` | OpenSim's moment arm about the knee already includes the coupled beta motion (why muscle moments are not folded). |
 | `couplersCanBeTurnedOff` | `<enforce_coordinate_couplers>` false couples nothing. |
 | `dependentCoordinateCannotBeAState` | A dependent coordinate in `<states_coordinate_list>` is an error. |
 | `coupledCoordinateMustBeInTheData` | A coupled coordinate missing from the IK data is an error. |
@@ -839,7 +840,7 @@ reported as not run elsewhere.
 | `chainedCouplerLoadsReachTheIndependentCoordinate` | A chain's loads all reach the knee by virtual work (PR 449 review). |
 | `twoCouplersCannotSetOneCoordinate` | Two couplers setting the same coordinate are an error (PR 449 review). |
 | `couplerFitCoversDataOutsideTheClampedRange` | Beta follows the spline where a non-state knee's data leave its range (PR 449 review; guard). |
-| `dependentMuscleLoadIsTreatedLikeItsIdLoad` | Beta in the surrogate list without its knee: muscle beta moment folded like its ID load, or an error (PR 449 review). |
+| `dependentMuscleLoadIsTreatedLikeItsIdLoad` | Beta in the surrogate list without its knee is an error too (PR 449 review). |
 | `torqueControlledCoupledCoordinateHasUsableBounds` | A torque-controlled beta gets non-empty control bounds, or an error (PR 449 review). |
 | `initialGuessLoadsAreFoldedToo` | The initial guess loads are folded like the tracked ones (PR 449 review). |
 | `clampedRangesAreRead` | Clamped state coordinates get their model range; others ±Inf. |
