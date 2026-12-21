@@ -258,6 +258,45 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
                 inputs.experimentalJointMoments);
         end
 
+        function everyCoupledStateIsReportedAtOnce(testCase)
+            % Both betas are states and knee_angle_l is not: one error
+            % names both betas, the couplers and the knees that carry the
+            % motion, and asks for the missing knee to be added.
+            inputs = makeInputs(loadModel(testCase));
+            inputs.statesCoordinateNames = ["knee_angle_r", ...
+                "knee_angle_r_beta", "hip_flexion_r", "knee_angle_l_beta"];
+            try
+                makeKinematicConstraints(inputs);
+                testCase.verifyFail("No error was thrown.");
+            catch exception
+                testCase.verifyEqual(string(exception.identifier), ...
+                    "KinematicConstraints:DependentIsState");
+                for text = ["knee_angle_r_beta", "knee_angle_l_beta", ...
+                        "patellofemoral_knee_angle_r_con", ...
+                        "patellofemoral_knee_angle_l_con", ...
+                        "Add knee_angle_l to the list", ...
+                        "<enforce_coordinate_couplers>"]
+                    testCase.verifySubstring(string(exception.message), ...
+                        text);
+                end
+            end
+        end
+
+        function initialGuessIdDataAreFoldedInTheirOwnOrder(testCase)
+            % Initial guess ID data from their own file, with the labels
+            % in reverse order: folded by label, like the tracked loads
+            % (1:1 couplers, so the fold is linear in the loads).
+            inputs = makeInputs(loadModel(testCase));
+            inputs.initialJointMoments = ...
+                fliplr(2 * inputs.experimentalJointMoments);
+            inputs.initialInverseDynamicsMomentLabels = ...
+                flip(inputs.inverseDynamicsMomentLabels);
+            result = makeKinematicConstraints(inputs);
+            testCase.verifyEqual(result.initialJointMoments, ...
+                fliplr(2 * result.experimentalJointMoments), ...
+                "AbsTol", 1e-12);
+        end
+
         function dependentCoordinateCannotBeAState(testCase)
             inputs = makeInputs(loadModel(testCase));
             inputs.statesCoordinateNames(end + 1) = "knee_angle_r_beta";

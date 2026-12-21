@@ -832,6 +832,8 @@ reported as not run elsewhere.
 | `coupledCoordinateCannotBeASurrogateCoordinate` | A dependent coordinate in `<surrogate_model_coordinate_list>` is an error (muscle moments are not folded). |
 | `couplerMomentArmsIncludeTheCoupledMotion` | OpenSim's moment arm about the knee already includes the coupled beta motion (why muscle moments are not folded). |
 | `couplersCanBeTurnedOff` | `<enforce_coordinate_couplers>` false couples nothing. |
+| `everyCoupledStateIsReportedAtOnce` | One error names every coupled state, its coupler, and the independent coordinates to keep or add. |
+| `initialGuessIdDataAreFoldedInTheirOwnOrder` | Initial guess ID data from their own file are folded by their own labels. |
 | `dependentCoordinateCannotBeAState` | A dependent coordinate in `<states_coordinate_list>` is an error. |
 | `coupledCoordinateMustBeInTheData` | A coupled coordinate missing from the IK data is an error. |
 | `moreThanOneIndependentCoordinateIsAnError` | Couplers with two independent coordinates are an error. |
