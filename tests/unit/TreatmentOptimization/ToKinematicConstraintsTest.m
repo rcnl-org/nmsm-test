@@ -456,22 +456,15 @@ classdef (TestTags = {'Unit'}) ToKinematicConstraintsTest < ...
             % knee_angle_r_beta is listed as torque controlled. Its tracked
             % load is folded to exactly 0, so with the default torque
             % range settings its control bounds would be [0, 0], and
-            % scaling to them divides by zero. Either the setting is
-            % rejected with an error, or every control has max > min.
+            % scaling to them divides by zero (GPOPS-II then fails with an
+            % unrelated interpolation error). The setting is rejected with
+            % a readable error instead.
             inputs = makeInputs(loadModel(testCase));
             inputs = addBoundsInputs(inputs);
             inputs.torqueControllerCoordinateNames = ["knee_angle_r", ...
                 "knee_angle_r_beta"];
-            try
-                result = makeKinematicConstraints(inputs);
-            catch exception
-                testCase.verifySubstring(exception.identifier, ...
-                    "KinematicConstraints:");
-                return
-            end
-            bounds = makeOptimalControlBounds(result);
-            testCase.verifyGreaterThan(bounds.maxControl - ...
-                bounds.minControl, 0);
+            testCase.verifyError(@() makeKinematicConstraints(inputs), ...
+                "KinematicConstraints:DependentIsTorqueControlled");
         end
 
         function initialGuessLoadsAreFoldedToo(testCase)

@@ -843,7 +843,7 @@ reported as not run elsewhere.
 | `twoCouplersCannotSetOneCoordinate` | Two couplers setting the same coordinate are an error (PR 449 review). |
 | `couplerFitCoversDataOutsideTheClampedRange` | Beta follows the spline where a non-state knee's data leave its range (PR 449 review; guard). |
 | `dependentMuscleLoadIsTreatedLikeItsIdLoad` | Beta in the surrogate list without its knee is an error too (PR 449 review). |
-| `torqueControlledCoupledCoordinateHasUsableBounds` | A torque-controlled beta gets non-empty control bounds, or an error (PR 449 review). |
+| `torqueControlledCoupledCoordinateHasUsableBounds` | A torque-controlled beta is an error, not [0, 0] control bounds (PR 449 review). |
 | `initialGuessLoadsAreFoldedToo` | The initial guess loads are folded like the tracked ones (PR 449 review). |
 | `clampedRangesAreRead` | Clamped state coordinates get their model range; others ±Inf. |
 | `rangesCanBeTurnedOff` | `<enforce_coordinate_ranges>` false gives ±Inf ranges. |
